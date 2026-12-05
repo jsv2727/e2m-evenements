@@ -4,9 +4,10 @@ import { apiError } from '@/lib/api';
 import { completionPatch, serializeTask, taskEventSelect } from '@/lib/task-service';
 import { fromDateKey, taskUpdateSchema } from '@/lib/calendar';
 
-type Ctx = { params: { taskId: string } };
+type Ctx = { params: Promise<{ taskId: string }> };
 
-export async function PATCH(req: Request, { params }: Ctx) {
+export async function PATCH(req: Request, ctx: Ctx) {
+  const params = await ctx.params;
   try {
     const { dueDate, status, ...rest } = taskUpdateSchema.parse(await req.json());
     const task = await db.task.update({
@@ -25,7 +26,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
   }
 }
 
-export async function DELETE(_req: Request, { params }: Ctx) {
+export async function DELETE(_req: Request, ctx: Ctx) {
+  const params = await ctx.params;
   try {
     await db.task.delete({ where: { id: params.taskId } });
     return new NextResponse(null, { status: 204 });
