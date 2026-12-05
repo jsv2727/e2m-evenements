@@ -63,3 +63,7 @@ npm run db:seed
 ```
 
 Tests unitaires : `npm test`
+
+## 7. Vérification automatique (GitHub)
+
+Chaque pull request lance la vérification `.github/workflows/ci.yml` : types TypeScript (`npm run typecheck`), tests (`npm test`), migrations appliquées sur une base PostgreSQL vide et comparées au schéma Prisma, puis build. Ne fusionner que si la vérification est verte : c'est la même séquence que Railway au déploiement.
