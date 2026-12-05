@@ -417,7 +417,7 @@ export default function LegalPage() {
             </select>
           </div>
           <FileUpload
-            accept=".pdf,.docx,.doc,.txt"
+            accept=".pdf,.docx,.txt"
             label="Déposer votre contrat ici"
             hint="PDF ou Word (.docx) — glissez-déposez ou cliquez"
             onResult={async (result) => {

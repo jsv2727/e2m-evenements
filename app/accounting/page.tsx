@@ -6,6 +6,7 @@ import Modal from '@/components/Modal';
 import FileUpload from '@/components/FileUpload';
 import { EntityBadge } from '@/components/EntityBadge';
 import { formatCurrency, formatDate } from '@/lib/utils';
+import { parseAmount } from '@/lib/csv';
 import { Plus, Upload, Trash2, Pencil, AlertTriangle, Bot, Loader2, ChevronDown, ChevronRight, FileText } from 'lucide-react';
 
 type EventLite = { id: string; name: string; startDate: string; budget: number; legalEntity?: string };
@@ -462,15 +463,15 @@ export default function AccountingPage() {
             <p><span className="text-indigo-400">Notes</span> (optionnel)</p>
           </div>
           <FileUpload
-            accept=".xlsx,.xls,.csv"
+            accept=".xlsx,.csv"
             label="Déposer votre budget ici"
-            hint="Excel (.xlsx) ou CSV — une ligne par département"
+            hint="Excel (.xlsx) ou CSV (virgules ou points-virgules) — une ligne par département"
             onResult={async (result) => {
               if (!result.rows) return;
               const items = result.rows
                 .map(row => ({
                   category: row['Département'] || row['Departement'] || row['departement'] || row['Catégorie'] || row['categorie'] || row['Category'] || row['category'] || '',
-                  amount: parseFloat(row['Budget'] || row['budget'] || row['Montant'] || row['montant'] || row['Amount'] || row['amount'] || '0'),
+                  amount: parseAmount(row['Budget'] || row['budget'] || row['Montant'] || row['montant'] || row['Amount'] || row['amount'] || '0'),
                   notes: row['Notes'] || row['notes'] || '',
                 }))
                 .filter(i => i.category && i.amount >= 0);
