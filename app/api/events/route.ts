@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { applyTemplateToEvent } from '@/lib/task-service';
+import { guessEntityFromEventName, isLegalEntityCode } from '@/lib/entities';
 
 export async function GET() {
   const events = await db.event.findMany({
@@ -24,6 +25,7 @@ export async function POST(req: Request) {
       venue: body.venue,
       city: body.city,
       status: body.status || 'PLANNING',
+      legalEntity: isLegalEntityCode(body.legalEntity) ? body.legalEntity : guessEntityFromEventName(body.name),
       budget: body.budget || 0,
       clientName: body.clientName,
       clientEmail: body.clientEmail,

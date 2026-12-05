@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { isLegalEntityCode } from '@/lib/entities';
 
 export async function GET(_: Request, { params }: { params: { id: string } }) {
   const event = await db.event.findUnique({
@@ -18,6 +19,9 @@ export async function GET(_: Request, { params }: { params: { id: string } }) {
 
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
   const body = await req.json();
+  if (body.legalEntity !== undefined && !isLegalEntityCode(body.legalEntity)) {
+    return NextResponse.json({ error: 'Entité légale inconnue' }, { status: 400 });
+  }
   const event = await db.event.update({
     where: { id: params.id },
     data: {
@@ -35,8 +39,16 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       ...(body.startDate && { startDate: new Date(body.startDate) }),
       ...(body.endDate && { endDate: new Date(body.endDate) }),
       ...(body.notes !== undefined && { notes: body.notes }),
+      ...(body.legalEntity !== undefined && { legalEntity: body.legalEntity }),
     },
   });
+  // Les contrats et factures de l'événement suivent toujours son entité.
+  if (body.legalEntity !== undefined) {
+    await db.$transaction([
+      db.contract.updateMany({ where: { eventId: event.id }, data: { legalEntity: event.legalEntity } }),
+      db.invoice.updateMany({ where: { eventId: event.id }, data: { legalEntity: event.legalEntity } }),
+    ]);
+  }
   return NextResponse.json(event);
 }
 

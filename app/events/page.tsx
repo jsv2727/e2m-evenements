@@ -7,6 +7,8 @@ import { formatCurrency, formatDate, getDaysUntil, getStatusColor, getStatusLabe
 import { Plus, Calendar, MapPin, DollarSign, Users, Search, Filter, Trash2, Pencil } from 'lucide-react';
 import Link from 'next/link';
 import { EVENT_TYPES } from '@/lib/event-types';
+import { EntityBadge, EntityOptions } from '@/components/EntityBadge';
+import { LEGAL_ENTITIES, LEGAL_ENTITY_CODES, guessEntityFromEventName } from '@/lib/entities';
 
 type TemplateOption = { id: string; name: string; eventType: string | null; items: unknown[] };
 
@@ -19,6 +21,7 @@ type Event = {
   venue?: string;
   city?: string;
   status: string;
+  legalEntity?: string;
   budget: number;
   clientName?: string;
   type?: string;
@@ -34,11 +37,12 @@ export default function EventsPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [entityFilter, setEntityFilter] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const emptyForm = {
     name: '', description: '', startDate: '', endDate: '',
-    venue: '', city: '', status: 'PLANNING', budget: '',
+    venue: '', city: '', status: 'PLANNING', legalEntity: 'E2M', budget: '',
     clientName: '', clientEmail: '', clientPhone: '', type: '', capacity: '', templateId: '',
   };
   const [form, setForm] = useState(emptyForm);
@@ -94,6 +98,7 @@ export default function EventsPage() {
       venue: ev.venue || '',
       city: ev.city || '',
       status: ev.status,
+      legalEntity: ev.legalEntity || 'E2M',
       budget: String(ev.budget || ''),
       clientName: ev.clientName || '',
       clientEmail: '',
@@ -123,7 +128,8 @@ export default function EventsPage() {
     const q = search.toLowerCase();
     const matchSearch = !q || e.name.toLowerCase().includes(q) || e.clientName?.toLowerCase().includes(q) || e.venue?.toLowerCase().includes(q);
     const matchStatus = !statusFilter || e.status === statusFilter;
-    return matchSearch && matchStatus;
+    const matchEntity = !entityFilter || (e.legalEntity || 'E2M') === entityFilter;
+    return matchSearch && matchStatus && matchEntity;
   });
 
   const inputCls = 'w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm placeholder-slate-500 focus:outline-none focus:border-indigo-500';
@@ -168,6 +174,16 @@ export default function EventsPage() {
               <option key={s} value={s}>{getStatusLabel(s)}</option>
             ))}
           </select>
+          <select
+            value={entityFilter}
+            onChange={(e) => setEntityFilter(e.target.value)}
+            className="bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500"
+          >
+            <option value="">Toutes les entités</option>
+            {LEGAL_ENTITY_CODES.map((c) => (
+              <option key={c} value={c}>{LEGAL_ENTITIES[c].shortName}</option>
+            ))}
+          </select>
         </div>
 
         {/* Grid */}
@@ -198,9 +214,12 @@ export default function EventsPage() {
                       <span className={`text-xs px-2 py-0.5 rounded-full border ${getStatusColor(event.status)}`}>
                         {getStatusLabel(event.status)}
                       </span>
-                      {event.type && (
-                        <span className="text-xs text-slate-500 bg-slate-800 px-2 py-0.5 rounded-full">{event.type}</span>
-                      )}
+                      <div className="flex gap-1">
+                        <EntityBadge code={event.legalEntity} />
+                        {event.type && (
+                          <span className="text-xs text-slate-500 bg-slate-800 px-2 py-0.5 rounded-full">{event.type}</span>
+                        )}
+                      </div>
                     </div>
                     <h3 className="font-semibold text-white mb-1 group-hover:text-indigo-300 transition-colors line-clamp-2">{event.name}</h3>
                     {event.clientName && <p className="text-xs text-slate-500 mb-3">{event.clientName}</p>}
@@ -261,7 +280,14 @@ export default function EventsPage() {
           <div className="grid grid-cols-2 gap-4">
             <div className="col-span-2">
               <label className={labelCls}>Nom de l'événement *</label>
-              <input required className={inputCls} placeholder="Ex: Gala Annuel 2026" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
+              <input required className={inputCls} placeholder="Ex: Gala Annuel 2026" value={form.name} onChange={e => setForm({ ...form, name: e.target.value, ...(!editingId && { legalEntity: guessEntityFromEventName(e.target.value) }) })} />
+            </div>
+            <div className="col-span-2">
+              <label className={labelCls}>Entité légale *</label>
+              <select className={inputCls} value={form.legalEntity} onChange={e => setForm({ ...form, legalEntity: e.target.value })}>
+                <EntityOptions />
+              </select>
+              <p className="text-xs text-slate-500 mt-1">Les contrats et factures de cet événement seront au nom de cette entité.</p>
             </div>
             <div>
               <label className={labelCls}>Type</label>

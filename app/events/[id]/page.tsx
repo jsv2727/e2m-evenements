@@ -8,6 +8,7 @@ import { formatCurrency, formatDate, getDaysUntil, getStatusColor, getStatusLabe
 import { CheckCircle2, Circle, Plus, Trash2, Users, DollarSign, FileText, Calendar, ArrowLeft, Bot, ChevronRight, ChevronDown, Check, Pencil } from 'lucide-react';
 import Link from 'next/link';
 import ApplyTemplateModal from '@/components/calendar/ApplyTemplateModal';
+import { EntityBadge, EntityOptions } from '@/components/EntityBadge';
 
 const EVENT_STATUSES = ['PLANNING', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'];
 
@@ -17,7 +18,7 @@ type Expense = { id: string; description: string; amount: number; category: stri
 type EventDetail = {
   id: string; name: string; description?: string; startDate: string; endDate: string;
   venue?: string; city?: string; status: string; budget: number; clientName?: string;
-  clientEmail?: string; type?: string; capacity?: number;
+  clientEmail?: string; type?: string; capacity?: number; legalEntity?: string;
   tasks: Task[]; guests: Guest[]; expenses: Expense[];
 };
 
@@ -45,7 +46,7 @@ export default function EventDetailPage() {
   const [taskForm, setTaskForm] = useState({ title: '', priority: 'MEDIUM', dueDate: '', assignee: '' });
   const [guestForm, setGuestForm] = useState({ firstName: '', lastName: '', email: '', phone: '', company: '', status: 'INVITED' });
   const [expenseForm, setExpenseForm] = useState({ description: '', amount: '', category: 'Venue', date: new Date().toISOString().split('T')[0], vendor: '' });
-  const [infoForm, setInfoForm] = useState({ name: '', description: '', startDate: '', endDate: '', venue: '', city: '', type: '', capacity: '', budget: '', clientName: '', clientEmail: '', clientPhone: '' });
+  const [infoForm, setInfoForm] = useState({ name: '', description: '', startDate: '', endDate: '', venue: '', city: '', type: '', capacity: '', budget: '', clientName: '', clientEmail: '', clientPhone: '', legalEntity: 'E2M' });
   const [aiSuggestion, setAiSuggestion] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
   const [statusMenuOpen, setStatusMenuOpen] = useState(false);
@@ -261,6 +262,7 @@ export default function EventDetailPage() {
       clientName: event.clientName || '',
       clientEmail: event.clientEmail || '',
       clientPhone: '',
+      legalEntity: event.legalEntity || 'E2M',
     });
     setInfoModal(true);
   };
@@ -377,6 +379,10 @@ export default function EventDetailPage() {
           <div className="grid grid-cols-2 gap-6">
             <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-3">
               <h3 className="font-semibold text-white">Informations</h3>
+              <div className="flex justify-between text-sm">
+                <span className="text-slate-500">Entité légale</span>
+                <EntityBadge code={event.legalEntity} full />
+              </div>
               {[
                 ['Lieu', event.venue || '—'],
                 ['Ville', event.city || '—'],
@@ -703,6 +709,15 @@ export default function EventDetailPage() {
             <div className="col-span-2">
               <label className={labelCls}>Nom *</label>
               <input required className={inputCls} value={infoForm.name} onChange={e => setInfoForm({ ...infoForm, name: e.target.value })} />
+            </div>
+            <div className="col-span-2">
+              <label className={labelCls}>Entité légale</label>
+              <select className={inputCls} value={infoForm.legalEntity} onChange={e => setInfoForm({ ...infoForm, legalEntity: e.target.value })}>
+                <EntityOptions />
+              </select>
+              {infoForm.legalEntity !== (event?.legalEntity || 'E2M') && (
+                <p className="text-xs text-amber-400 mt-1">Les contrats et factures de cet événement passeront aussi à cette entité. Vérifiez ensuite leurs parties.</p>
+              )}
             </div>
             <div>
               <label className={labelCls}>Type</label>

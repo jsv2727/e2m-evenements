@@ -6,12 +6,30 @@ import Modal from '@/components/Modal';
 import { formatCurrency, formatDate, getStatusColor, getStatusLabel } from '@/lib/utils';
 import { Plus, FileText, Bot, AlertTriangle, CheckCircle2, Loader2, Upload, Trash2, Pencil } from 'lucide-react';
 import FileUpload from '@/components/FileUpload';
+import { EntityBadge, EntityOptions } from '@/components/EntityBadge';
+import { findEntityConflict, getLegalEntity, isLegalEntityCode } from '@/lib/entities';
+
+type EventOption = { id: string; name: string; legalEntity?: string };
+
+/** Si la partie A est vide ou est le nom par défaut d'une entité, elle suit l'entité choisie. */
+function partyAFor(current: string, previousEntity: string, nextEntity: string) {
+  return !current || current === getLegalEntity(previousEntity).legalName ? getLegalEntity(nextEntity).legalName : current;
+}
+
+/** Affiche l'erreur renvoyée par l'API, s'il y en a une. Retourne true si tout va bien. */
+async function checkResponse(r: Response) {
+  if (r.ok) return true;
+  const data = await r.json().catch(() => ({}));
+  alert(data.error || 'Erreur lors de l\'enregistrement');
+  return false;
+}
 
 type Contract = {
   id: string; title: string; type: string; status: string; value?: number;
   partyA?: string; partyB?: string; startDate?: string; endDate?: string;
   signedDate?: string; content: string; riskScore?: number; aiReview?: string;
   event?: { name: string }; supplier?: { name: string };
+  legalEntity?: string; eventId?: string | null;
 };
 
 const CONTRACT_TYPES = ['SERVICE', 'VENUE', 'NDA', 'CATERING', 'AV', 'EMPLOYMENT', 'PARTNERSHIP', 'AUTRE'];
@@ -41,10 +59,21 @@ export default function LegalPage() {
   const [reviewing, setReviewing] = useState(false);
   const [generating, setGenerating] = useState(false);
 
-  const emptyForm = { title: '', type: 'SERVICE', partyA: 'Événements 2M Inc.', partyB: '', value: '', content: '', startDate: '', endDate: '' };
+  const emptyForm = { title: '', type: 'SERVICE', legalEntity: 'E2M', eventId: '', partyA: getLegalEntity('E2M').legalName, partyB: '', value: '', content: '', startDate: '', endDate: '' };
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [genForm, setGenForm] = useState({ type: 'SERVICE', partyA: 'Événements 2M Inc.', partyB: '', eventDescription: '', value: '', specificTerms: '' });
+  const emptyGenForm = { type: 'SERVICE', legalEntity: 'E2M', eventId: '', partyA: getLegalEntity('E2M').legalName, partyB: '', eventDescription: '', value: '', specificTerms: '' };
+  const [genForm, setGenForm] = useState(emptyGenForm);
+  const [uploadEntity, setUploadEntity] = useState('E2M');
+  const [events, setEvents] = useState<EventOption[]>([]);
+  const eventEntity = (eventId: string) => events.find(ev => ev.id === eventId)?.legalEntity || 'E2M';
+
+  /** Applique un changement d'entité ou d'événement à un formulaire (partie A comprise). */
+  function withEntity<T extends { legalEntity: string; eventId: string; partyA: string }>(f: T, patch: { legalEntity?: string; eventId?: string }): T {
+    const eventId = patch.eventId !== undefined ? patch.eventId : f.eventId;
+    const legalEntity = eventId ? eventEntity(eventId) : patch.legalEntity ?? f.legalEntity;
+    return { ...f, eventId, legalEntity, partyA: partyAFor(f.partyA, f.legalEntity, legalEntity) };
+  }
 
   const fetchContracts = async () => {
     const r = await fetch('/api/legal/contracts');
@@ -52,24 +81,20 @@ export default function LegalPage() {
     setLoading(false);
   };
 
-  useEffect(() => { fetchContracts(); }, []);
+  useEffect(() => {
+    fetchContracts();
+    fetch('/api/events').then(r => (r.ok ? r.json() : [])).then(setEvents).catch(() => setEvents([]));
+  }, []);
 
   const createContract = async (e: React.FormEvent) => {
     e.preventDefault();
-    const payload = { ...form, value: parseFloat(form.value) || null };
-    if (editingId) {
-      await fetch('/api/legal/contracts', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: editingId, ...payload }),
-      });
-    } else {
-      await fetch('/api/legal/contracts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-    }
+    const payload = { ...form, eventId: form.eventId || null, value: parseFloat(form.value) || null };
+    const r = await fetch('/api/legal/contracts', {
+      method: editingId ? 'PATCH' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(editingId ? { id: editingId, ...payload } : payload),
+    });
+    if (!(await checkResponse(r))) return;
     closeCreate();
     fetchContracts();
   };
@@ -79,7 +104,9 @@ export default function LegalPage() {
     setForm({
       title: c.title,
       type: c.type,
-      partyA: c.partyA || 'Événements 2M Inc.',
+      legalEntity: isLegalEntityCode(c.legalEntity) ? c.legalEntity : 'E2M',
+      eventId: c.eventId || '',
+      partyA: c.partyA || getLegalEntity(c.legalEntity).legalName,
       partyB: c.partyB || '',
       value: c.value ? String(c.value) : '',
       content: c.content,
@@ -101,10 +128,11 @@ export default function LegalPage() {
     const r = await fetch('/api/legal/generate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(genForm),
+      body: JSON.stringify({ ...genForm, eventId: genForm.eventId || null }),
     });
-    const data = await r.json();
     setGenerating(false);
+    if (!(await checkResponse(r))) return;
+    const data = await r.json();
     setGenerateModal(false);
     fetchContracts();
     if (data.id) {
@@ -200,6 +228,13 @@ export default function LegalPage() {
                     <span className={`text-xs px-1.5 py-0.5 rounded-full border ${getStatusColor(c.status)}`}>{getStatusLabel(c.status)}</span>
                   </div>
                   <div className="text-sm text-white font-medium line-clamp-1">{c.title}</div>
+                  <div className="flex items-center gap-1.5 mt-1">
+                    <EntityBadge code={c.legalEntity} />
+                    {c.event && <span className="text-xs text-slate-500 line-clamp-1">{c.event.name}</span>}
+                  </div>
+                  {findEntityConflict(getLegalEntity(c.legalEntity).code, { own: c.partyA, counterparty: c.partyB }) && (
+                    <div className="text-xs text-red-400 mt-1 flex items-center gap-1"><AlertTriangle size={12} /> Parties à corriger</div>
+                  )}
                   {c.value && <div className="text-xs text-emerald-400 mt-0.5">{formatCurrency(c.value)}</div>}
                   {c.riskScore !== undefined && c.riskScore !== null && (
                     <div className={`text-xs mt-1 ${getRiskColor(c.riskScore)}`}>Risque: {c.riskScore}/10</div>
@@ -221,6 +256,7 @@ export default function LegalPage() {
                   <h2 className="text-xl font-bold text-white mb-1">{selected.title}</h2>
                   <div className="flex items-center gap-3 flex-wrap">
                     <span className={`text-xs px-2.5 py-1 rounded-full border ${getStatusColor(selected.status)}`}>{getStatusLabel(selected.status)}</span>
+                    <EntityBadge code={selected.legalEntity} full />
                     <span className="text-xs text-slate-500">{CONTRACT_TYPE_LABELS[selected.type]}</span>
                     {selected.value && <span className="text-xs text-emerald-400">{formatCurrency(selected.value)}</span>}
                   </div>
@@ -247,6 +283,15 @@ export default function LegalPage() {
                   </button>
                 </div>
               </div>
+
+              {(() => {
+                const conflict = findEntityConflict(getLegalEntity(selected.legalEntity).code, { own: selected.partyA, counterparty: selected.partyB });
+                return conflict ? (
+                  <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-sm text-red-300 flex items-start gap-2">
+                    <AlertTriangle size={16} className="mt-0.5 shrink-0" /> {conflict} Modifiez les parties avant d&apos;envoyer ce contrat.
+                  </div>
+                ) : null;
+              })()}
 
               {/* Info grid */}
               <div className="grid grid-cols-3 gap-4">
@@ -310,6 +355,20 @@ export default function LegalPage() {
               <input required className={inputCls} placeholder="Titre du contrat" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
             </div>
             <div>
+              <label className={labelCls}>Événement (optionnel)</label>
+              <select className={inputCls} value={form.eventId} onChange={e => setForm(withEntity(form, { eventId: e.target.value }))}>
+                <option value="">Aucun</option>
+                {events.map(ev => <option key={ev.id} value={ev.id}>{ev.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className={labelCls}>Entité légale *</label>
+              <select className={inputCls} value={form.legalEntity} disabled={!!form.eventId} onChange={e => setForm(withEntity(form, { legalEntity: e.target.value }))}>
+                <EntityOptions />
+              </select>
+              {form.eventId && <p className="text-xs text-slate-500 mt-1">Fixée par l&apos;événement.</p>}
+            </div>
+            <div>
               <label className={labelCls}>Type</label>
               <select className={inputCls} value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}>
                 {CONTRACT_TYPES.map(t => <option key={t} value={t}>{CONTRACT_TYPE_LABELS[t]}</option>)}
@@ -351,6 +410,12 @@ export default function LegalPage() {
       <Modal open={uploadModal} onClose={() => setUploadModal(false)} title="Importer un contrat" size="md">
         <div className="space-y-4">
           <p className="text-sm text-slate-400">Importez un contrat existant en PDF ou Word. Le texte sera extrait automatiquement.</p>
+          <div>
+            <label className={labelCls}>Entité légale du contrat *</label>
+            <select className={inputCls} value={uploadEntity} onChange={e => setUploadEntity(e.target.value)}>
+              <EntityOptions />
+            </select>
+          </div>
           <FileUpload
             accept=".pdf,.docx,.doc,.txt"
             label="Déposer votre contrat ici"
@@ -358,11 +423,12 @@ export default function LegalPage() {
             onResult={async (result) => {
               if (result.text) {
                 const title = result.filename.replace(/\.[^/.]+$/, '');
-                await fetch('/api/legal/contracts', {
+                const r = await fetch('/api/legal/contracts', {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ title, content: result.text, type: 'AUTRE', status: 'DRAFT' }),
+                  body: JSON.stringify({ title, content: result.text, type: 'AUTRE', status: 'DRAFT', legalEntity: uploadEntity }),
                 });
+                if (!(await checkResponse(r))) return;
                 setUploadModal(false);
                 fetchContracts();
               }
@@ -383,6 +449,20 @@ export default function LegalPage() {
             L'IA va générer un contrat professionnel basé sur vos informations. Toujours valider avec un juriste.
           </div>
           <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className={labelCls}>Événement (optionnel)</label>
+              <select className={inputCls} value={genForm.eventId} onChange={e => setGenForm(withEntity(genForm, { eventId: e.target.value }))}>
+                <option value="">Aucun</option>
+                {events.map(ev => <option key={ev.id} value={ev.id}>{ev.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className={labelCls}>Entité légale *</label>
+              <select className={inputCls} value={genForm.legalEntity} disabled={!!genForm.eventId} onChange={e => setGenForm(withEntity(genForm, { legalEntity: e.target.value }))}>
+                <EntityOptions />
+              </select>
+              {genForm.eventId && <p className="text-xs text-slate-500 mt-1">Fixée par l&apos;événement.</p>}
+            </div>
             <div>
               <label className={labelCls}>Type de contrat</label>
               <select className={inputCls} value={genForm.type} onChange={e => setGenForm({ ...genForm, type: e.target.value })}>
