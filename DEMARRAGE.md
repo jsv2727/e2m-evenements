@@ -49,6 +49,13 @@ Ouvrez votre navigateur sur: http://localhost:3000
 - Glisser-déposer une tâche pour la replanifier. Raccourcis : ← → (période), T (aujourd'hui), M / S / A / R (vues), N (nouvelle tâche).
 - Abonnement Google Agenda / Outlook : bouton **Abonnement iCal** du calendrier (copie un lien privé à garder interne).
 
+## 4 bis. Entité légale (Événements 2M ou Salons Expo Nature)
+
+- Chaque événement appartient à une seule entité : **Événements 2M Inc.** ou **9150-4183 Québec inc.** (NEQ 1162686308, nom commercial d'usage « Salons Expo Nature », jamais « Salons Expo Nature inc. »). Un nom contenant « Expo Nature » est classé Salons Expo Nature par défaut.
+- Les contrats et factures liés à un événement prennent automatiquement son entité ; la partie A d'un contrat est remplie avec son nom légal.
+- L'application refuse d'enregistrer un document au nom de la mauvaise entité, et un document de Salons Expo Nature ne peut mentionner Événements 2M nulle part. Les anciens contrats en conflit sont marqués « Parties à corriger ».
+- Les noms légaux se modifient à un seul endroit : `lib/entities.ts`.
+
 ## 5. IA — Auto-mise à jour des modèles
 
 L'application détecte automatiquement le meilleur modèle Anthropic disponible.
@@ -63,3 +70,7 @@ npm run db:seed
 ```
 
 Tests unitaires : `npm test`
+
+## 7. Vérification automatique (GitHub)
+
+Chaque pull request lance la vérification `.github/workflows/ci.yml` : types TypeScript (`npm run typecheck`), tests (`npm test`), migrations appliquées sur une base PostgreSQL vide et comparées au schéma Prisma, puis build. Ne fusionner que si la vérification est verte : c'est la même séquence que Railway au déploiement.

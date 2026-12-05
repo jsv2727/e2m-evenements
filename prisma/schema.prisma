@@ -17,6 +17,8 @@ model Event {
   venue       String?
   city        String?
   status      String      @default("PLANNING")
+  /// Entité légale propriétaire : "E2M" (Événements 2M) ou "SEN" (Salons Expo Nature, 9150-4183 Québec inc.)
+  legalEntity String      @default("E2M")
   budget      Float       @default(0)
   clientName  String?
   clientEmail String?
@@ -153,6 +155,8 @@ model Contract {
   content     String
   type        String
   status      String   @default("DRAFT")
+  /// Entité légale au nom de laquelle le contrat est conclu (celle de l'événement s'il y en a un)
+  legalEntity String   @default("E2M")
   eventId     String?
   supplierId  String?
   event       Event?   @relation(fields: [eventId], references: [id])
@@ -198,6 +202,8 @@ model Invoice {
   tax         Float    @default(0)
   status      String   @default("PENDING")
   type        String   @default("PAYABLE")
+  /// Entité légale de la facture (celle de l'événement s'il y en a un)
+  legalEntity String   @default("E2M")
   dueDate     DateTime
   paidDate    DateTime?
   items       String
