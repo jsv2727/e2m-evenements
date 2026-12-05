@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { isLegalEntityCode } from '@/lib/entities';
 
-export async function GET(_: Request, { params }: { params: { id: string } }) {
+export async function GET(_: Request, ctx: { params: Promise<{ id: string }> }) {
+  const params = await ctx.params;
   const event = await db.event.findUnique({
     where: { id: params.id },
     include: {
@@ -17,7 +18,8 @@ export async function GET(_: Request, { params }: { params: { id: string } }) {
   return NextResponse.json(event);
 }
 
-export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const params = await ctx.params;
   const body = await req.json();
   if (body.legalEntity !== undefined && !isLegalEntityCode(body.legalEntity)) {
     return NextResponse.json({ error: 'Entité légale inconnue' }, { status: 400 });
@@ -52,7 +54,8 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   return NextResponse.json(event);
 }
 
-export async function DELETE(_: Request, { params }: { params: { id: string } }) {
+export async function DELETE(_: Request, ctx: { params: Promise<{ id: string }> }) {
+  const params = await ctx.params;
   await db.event.delete({ where: { id: params.id } });
   return NextResponse.json({ success: true });
 }

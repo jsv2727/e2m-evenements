@@ -4,10 +4,11 @@ import { apiError } from '@/lib/api';
 import { templateSchema } from '@/lib/calendar';
 import { templateInclude } from '@/lib/task-service';
 
-type Ctx = { params: { id: string } };
+type Ctx = { params: Promise<{ id: string }> };
 
 /** Remplace intégralement le modèle et ses étapes (transactionnel). */
-export async function PUT(req: Request, { params }: Ctx) {
+export async function PUT(req: Request, ctx: Ctx) {
+  const params = await ctx.params;
   try {
     const { items, ...data } = templateSchema.parse(await req.json());
     const template = await db.$transaction(async (tx) => {
@@ -24,7 +25,8 @@ export async function PUT(req: Request, { params }: Ctx) {
   }
 }
 
-export async function DELETE(_req: Request, { params }: Ctx) {
+export async function DELETE(_req: Request, ctx: Ctx) {
+  const params = await ctx.params;
   try {
     await db.taskTemplate.delete({ where: { id: params.id } });
     return new NextResponse(null, { status: 204 });

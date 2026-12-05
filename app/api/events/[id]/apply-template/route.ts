@@ -5,7 +5,8 @@ import { applyTemplateToEvent } from '@/lib/task-service';
 
 const bodySchema = z.object({ templateId: z.string().min(1) });
 
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const params = await ctx.params;
   try {
     const { templateId } = bodySchema.parse(await req.json());
     const result = await applyTemplateToEvent(params.id, templateId);

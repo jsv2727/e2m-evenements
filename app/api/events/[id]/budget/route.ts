@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 
-export async function GET(_: Request, { params }: { params: { id: string } }) {
+export async function GET(_: Request, ctx: { params: Promise<{ id: string }> }) {
+  const params = await ctx.params;
   const items = await db.eventBudget.findMany({
     where: { eventId: params.id },
     orderBy: [{ sortOrder: 'asc' }, { category: 'asc' }],
@@ -9,7 +10,8 @@ export async function GET(_: Request, { params }: { params: { id: string } }) {
   return NextResponse.json(items);
 }
 
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const params = await ctx.params;
   const body = await req.json();
   if (Array.isArray(body.items)) {
     const created = [];
