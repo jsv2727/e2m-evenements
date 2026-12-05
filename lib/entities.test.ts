@@ -22,7 +22,9 @@ test('reconnaît chaque entité malgré accents et casse', () => {
 test('entité inconnue ou absente → Événements 2M par défaut', () => {
   assert.equal(getLegalEntity(undefined).code, 'E2M');
   assert.equal(getLegalEntity('XYZ').code, 'E2M');
-  assert.equal(getLegalEntity('SEN').legalName, '9150-4183 Québec inc. (Salons Expo Nature)');
+  assert.equal(getLegalEntity('SEN').legalName, '9150-4183 Québec inc.');
+  assert.equal(getLegalEntity('SEN').label, '9150-4183 Québec inc. (Salons Expo Nature)');
+  assert.equal(getLegalEntity('SEN').neq, '1162686308');
 });
 
 test("suggestion d'entité d'après le nom de l'événement", () => {
@@ -48,4 +50,10 @@ test('jamais Événements 2M sur un document de Salons Expo Nature', () => {
 test("notre partie d'un document E2M ne peut pas être Salons Expo Nature", () => {
   assert.notEqual(findEntityConflict('E2M', { own: 'Salons Expo Nature' }), null);
   assert.equal(findEntityConflict('E2M', { own: 'Événements 2M Inc.', counterparty: 'Ville de Saint-Félicien' }), null);
+});
+
+test('« Salons Expo Nature inc. » est refusé : ce nom légal n\'existe pas', () => {
+  assert.match(findEntityConflict('SEN', { own: 'Salons Expo Nature inc.' })!, /9150-4183 Québec inc\./);
+  assert.notEqual(findEntityConflict('SEN', { own: '9150-4183 Québec inc.', counterparty: 'Salon Expo Nature, Inc' }), null);
+  assert.equal(findEntityConflict('SEN', { own: '9150-4183 Québec inc.' }), null);
 });

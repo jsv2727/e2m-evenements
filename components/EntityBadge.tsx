@@ -10,10 +10,10 @@ export function EntityBadge({ code, full = false }: { code?: string | null; full
   const entity = getLegalEntity(code);
   return (
     <span
-      title={entity.legalName}
+      title={entity.label}
       className={`text-xs px-2 py-0.5 rounded-full border whitespace-nowrap ${STYLES[entity.code]}`}
     >
-      {full ? entity.legalName : entity.shortName}
+      {full ? entity.label : entity.shortName}
     </span>
   );
 }
@@ -24,7 +24,7 @@ export function EntityOptions() {
     <>
       {LEGAL_ENTITY_CODES.map((c) => (
         <option key={c} value={c}>
-          {LEGAL_ENTITIES[c].shortName} — {LEGAL_ENTITIES[c].legalName}
+          {LEGAL_ENTITIES[c].shortName} — {LEGAL_ENTITIES[c].label}
         </option>
       ))}
     </>

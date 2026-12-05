@@ -14,8 +14,12 @@ export type LegalEntity = {
   code: LegalEntityCode;
   /** Nom court affiché dans l'application. */
   shortName: string;
-  /** Nom à inscrire comme partie sur les contrats et factures. */
+  /** Nom légal exact, inscrit comme partie sur les contrats et factures. */
   legalName: string;
+  /** Libellé d'affichage complet dans l'application. */
+  label: string;
+  /** Numéro d'entreprise du Québec, s'il est vérifié. */
+  neq?: string;
   /** Motifs (texte normalisé, sans accents, en minuscules) qui désignent cette entité. */
   patterns: RegExp[];
 };
@@ -25,12 +29,18 @@ export const LEGAL_ENTITIES: Record<LegalEntityCode, LegalEntity> = {
     code: 'E2M',
     shortName: 'Événements 2M',
     legalName: 'Événements 2M Inc.',
+    label: 'Événements 2M Inc.',
     patterns: [/\bevenements\s*2\s*m\b/, /\be2m\b/],
   },
   SEN: {
     code: 'SEN',
     shortName: 'Salons Expo Nature',
-    legalName: '9150-4183 Québec inc. (Salons Expo Nature)',
+    // Registre des entreprises du Québec (consulté le 5 déc. 2026) : seul nom en
+    // vigueur « 9150-4183 QUÉBEC INC. », NEQ 1162686308. « Salons Expo Nature »
+    // n'y est pas déclaré : nom commercial d'usage, jamais suivi de « inc. ».
+    legalName: '9150-4183 Québec inc.',
+    label: '9150-4183 Québec inc. (Salons Expo Nature)',
+    neq: '1162686308',
     patterns: [/\bexpo\s*nature\b/, /\b9150\s*-?\s*4183\b/],
   },
 };
@@ -102,6 +112,9 @@ export function findEntityConflict(
 ): string | null {
   const self = LEGAL_ENTITIES[entity];
   const others = LEGAL_ENTITY_CODES.filter((c) => c !== entity);
+  if ([parties.own, parties.counterparty].some((t) => t && /\bsalons?\s*expo\s*nature\s*,?\s*inc\b/.test(normalize(t)))) {
+    return `« Salons Expo Nature inc. » n'existe pas : le nom légal est « ${LEGAL_ENTITIES.SEN.legalName} ».`;
+  }
   const ownForeign = mentionedEntities(parties.own).find((c) => others.includes(c));
   if (ownForeign) {
     return `Ce document appartient à ${self.shortName} : notre partie doit être « ${self.legalName} », pas ${LEGAL_ENTITIES[ownForeign].shortName}.`;

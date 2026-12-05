@@ -33,7 +33,7 @@ export async function POST(req: Request) {
 
   const prompt = `Génère un ${CONTRACT_TYPE_LABELS[type] || type} professionnel et complet selon le droit québécois avec les informations suivantes:
 
-- Partie A: ${partyA} (seule entité de notre côté : ne mentionne aucune autre compagnie comme partie, en particulier ${legalEntity === 'SEN' ? 'jamais Événements 2M' : 'jamais Salons Expo Nature'})
+- Partie A: ${partyA} (nom légal exact, seule entité de notre côté : ne mentionne aucune autre compagnie comme partie, en particulier ${legalEntity === 'SEN' ? "jamais Événements 2M ; « Salons Expo Nature » est seulement un nom commercial d'usage, n'écris jamais « Salons Expo Nature inc. »" : 'jamais Salons Expo Nature ni 9150-4183 Québec inc.'})
 - Partie B: ${partyB || 'À définir'}
 - Valeur: ${value ? `${value} $ CAD` : 'À définir'}
 - Contexte: ${eventDescription || 'Événement professionnel'}
