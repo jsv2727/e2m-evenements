@@ -4,8 +4,8 @@ import { useState, useEffect, useMemo } from 'react';
 import Header from '@/components/Header';
 import Modal from '@/components/Modal';
 import FileUpload from '@/components/FileUpload';
-import { parseAmount } from '@/lib/csv';
 import { formatCurrency, formatDate } from '@/lib/utils';
+import { parseAmount } from '@/lib/csv';
 import { Plus, Upload, Trash2, Pencil, AlertTriangle, Bot, Loader2, ChevronDown, ChevronRight, FileText } from 'lucide-react';
 
 type EventLite = { id: string; name: string; startDate: string; budget: number };
