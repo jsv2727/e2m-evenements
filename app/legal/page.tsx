@@ -352,7 +352,7 @@ export default function LegalPage() {
         <div className="space-y-4">
           <p className="text-sm text-slate-400">Importez un contrat existant en PDF ou Word. Le texte sera extrait automatiquement.</p>
           <FileUpload
-            accept=".pdf,.docx,.doc,.txt"
+            accept=".pdf,.docx,.txt"
             label="Déposer votre contrat ici"
             hint="PDF ou Word (.docx) — glissez-déposez ou cliquez"
             onResult={async (result) => {

@@ -1,64 +1,52 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { ImportError, MAX_UPLOAD_BYTES, decodeText, extensionOf, readCsv, readXlsx } from '@/lib/file-import';
+
+export const dynamic = 'force-dynamic';
+
+const TOO_LARGE = `Fichier trop volumineux (maximum ${MAX_UPLOAD_BYTES / 1024 / 1024} Mo)`;
 
 export async function POST(req: Request) {
   try {
+    // Refus rapide avant de lire le corps, si la taille annoncée dépasse déjà la limite.
+    const declared = Number(req.headers.get('content-length') || 0);
+    if (declared > MAX_UPLOAD_BYTES + 64 * 1024) throw new ImportError(TOO_LARGE, 413);
+
     const formData = await req.formData();
-    const file = formData.get('file') as File;
-    const type = formData.get('type') as string; // 'contract' | 'expenses' | 'guests'
-    const eventId = formData.get('eventId') as string | null;
+    const file = formData.get('file');
+    if (!(file instanceof File)) throw new ImportError('Aucun fichier');
+    if (file.size > MAX_UPLOAD_BYTES) throw new ImportError(TOO_LARGE, 413);
 
-    if (!file) return NextResponse.json({ error: 'Aucun fichier' }, { status: 400 });
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const filename = file.name;
 
-    const bytes = await file.arrayBuffer();
-    const buffer = Buffer.from(bytes);
-    const filename = file.name.toLowerCase();
-    const ext = filename.split('.').pop();
-
-    // --- PDF ---
-    if (ext === 'pdf') {
-      const pdfParseModule = await import('pdf-parse');
-      const pdfParse = (pdfParseModule as any).default ?? pdfParseModule;
-      const data = await pdfParse(buffer);
-      return NextResponse.json({ text: data.text, type: 'text', filename: file.name });
+    switch (extensionOf(filename)) {
+      case 'pdf': {
+        const pdfParseModule = await import('pdf-parse');
+        const pdfParse = (pdfParseModule as any).default ?? pdfParseModule;
+        const data = await pdfParse(buffer);
+        return NextResponse.json({ type: 'text', text: data.text, filename });
+      }
+      case 'docx': {
+        const mammoth = await import('mammoth');
+        const result = await mammoth.extractRawText({ buffer });
+        return NextResponse.json({ type: 'text', text: result.value, filename });
+      }
+      case 'xlsx':
+        return NextResponse.json(await readXlsx(buffer, filename));
+      case 'csv':
+        return NextResponse.json(readCsv(buffer, filename));
+      case 'txt':
+        return NextResponse.json({ type: 'text', text: decodeText(buffer), filename });
+      case 'doc':
+        throw new ImportError('Ancien format Word (.doc) non pris en charge : enregistrez le fichier en .docx dans Word, puis importez-le.');
+      case 'xls':
+        throw new ImportError('Ancien format Excel (.xls) non pris en charge : enregistrez le fichier en .xlsx ou .csv dans Excel, puis importez-le.');
+      default:
+        throw new ImportError('Format non supporté (PDF, Word .docx, Excel .xlsx, CSV ou texte)');
     }
-
-    // --- Word (.docx) ---
-    if (ext === 'docx' || ext === 'doc') {
-      const mammoth = await import('mammoth');
-      const result = await mammoth.extractRawText({ buffer });
-      return NextResponse.json({ text: result.value, type: 'text', filename: file.name });
-    }
-
-    // --- Excel (.xlsx, .xls) ---
-    if (ext === 'xlsx' || ext === 'xls') {
-      const XLSX = await import('xlsx');
-      const workbook = XLSX.read(buffer, { type: 'buffer' });
-      const sheetName = workbook.SheetNames[0];
-      const sheet = workbook.Sheets[sheetName];
-      const rows: Record<string, string>[] = XLSX.utils.sheet_to_json(sheet, { defval: '' });
-      return NextResponse.json({ rows, type: 'table', filename: file.name, sheet: sheetName });
-    }
-
-    // --- CSV ---
-    if (ext === 'csv') {
-      const text = buffer.toString('utf-8');
-      const lines = text.trim().split('\n');
-      const headers = lines[0].split(',').map(h => h.trim().replace(/"/g, ''));
-      const rows = lines.slice(1).map(line => {
-        const vals = line.split(',').map(v => v.trim().replace(/"/g, ''));
-        return Object.fromEntries(headers.map((h, i) => [h, vals[i] || '']));
-      });
-      return NextResponse.json({ rows, type: 'table', filename: file.name, headers });
-    }
-
-    // --- Texte brut ---
-    if (ext === 'txt') {
-      return NextResponse.json({ text: buffer.toString('utf-8'), type: 'text', filename: file.name });
-    }
-
-    return NextResponse.json({ error: 'Format non supporté' }, { status: 400 });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err) {
+    if (err instanceof ImportError) return NextResponse.json({ error: err.message }, { status: err.status });
+    console.error('Import de fichier', err);
+    return NextResponse.json({ error: 'Impossible de lire ce fichier' }, { status: 500 });
   }
 }

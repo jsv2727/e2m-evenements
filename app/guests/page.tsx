@@ -233,7 +233,7 @@ export default function GuestsPage() {
           </div>
           {importEventId ? (
             <FileUpload
-              accept=".xlsx,.xls,.csv"
+              accept=".xlsx,.csv"
               label="Déposer votre liste ici"
               hint="Excel (.xlsx) ou CSV — colonnes: Prénom, Nom, Courriel..."
               onResult={async (result) => {
