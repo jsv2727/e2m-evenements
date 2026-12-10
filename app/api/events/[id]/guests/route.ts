@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   const body = await req.json();
   const guest = await db.guest.create({
     data: {
@@ -13,7 +14,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       title: body.title,
       status: body.status || 'INVITED',
       dietary: body.dietary,
-      eventId: params.id,
+      eventId: id,
     },
   });
   return NextResponse.json(guest);
