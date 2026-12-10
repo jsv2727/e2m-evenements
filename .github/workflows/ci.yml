@@ -52,6 +52,9 @@ jobs:
       - name: Installer les dépendances
         run: npm ci
 
+      - name: Porte d'audit de sécurité (bloque toute nouvelle faille élevée/critique)
+        run: node scripts/audit-gate.mjs
+
       - name: Vérifier les types TypeScript
         run: npm run typecheck
 
