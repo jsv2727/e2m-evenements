@@ -1,15 +1,17 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 
-export async function GET(_: Request, { params }: { params: { id: string } }) {
+export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   const items = await db.eventBudget.findMany({
-    where: { eventId: params.id },
+    where: { eventId: id },
     orderBy: [{ sortOrder: 'asc' }, { category: 'asc' }],
   });
   return NextResponse.json(items);
 }
 
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   const body = await req.json();
   if (Array.isArray(body.items)) {
     const created = [];
@@ -17,7 +19,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       if (!it.category) continue;
       const amount = parseFloat(it.amount) || 0;
       const existing = await db.eventBudget.findUnique({
-        where: { eventId_category: { eventId: params.id, category: it.category } },
+        where: { eventId_category: { eventId: id, category: it.category } },
       });
       if (existing) {
         const updated = await db.eventBudget.update({
@@ -28,7 +30,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       } else {
         const newItem = await db.eventBudget.create({
           data: {
-            eventId: params.id,
+            eventId: id,
             category: it.category,
             amount,
             notes: it.notes || null,
@@ -42,7 +44,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   }
   const item = await db.eventBudget.create({
     data: {
-      eventId: params.id,
+      eventId: id,
       category: body.category,
       amount: parseFloat(body.amount) || 0,
       notes: body.notes || null,
