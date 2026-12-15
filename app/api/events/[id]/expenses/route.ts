@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   const body = await req.json();
   const expense = await db.expense.create({
     data: {
@@ -11,7 +12,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       date: new Date(body.date),
       vendor: body.vendor,
       notes: body.notes,
-      eventId: params.id,
+      eventId: id,
     },
   });
   return NextResponse.json(expense);
